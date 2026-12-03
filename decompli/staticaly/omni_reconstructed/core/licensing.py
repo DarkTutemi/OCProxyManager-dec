@@ -16,7 +16,6 @@ import threading
 from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.asymmetric import serialization
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-from save_activation import key
 
 
 # --- string / numeric literals recovered from the constant pool ---
@@ -58,42 +57,123 @@ _recovered_data_0 = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Ap
 
 _recovered_data_1 = {0: 'Normal', 1: 'Premium', 2: 'Special'}
 
+import base64
+import hashlib
+import json
+import os
+import platform
+import subprocess
+import time
+import threading
+from datetime import datetime
+from email.utils import parsedate_to_datetime
+
+import requests
+from cryptography.hazmat.primitives import padding
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+
+def _o(s: str) -> str:
+    """Decrypts XOR obfuscated base64 strings."""
+    decoded = base64.b64decode(s)
+    return "".join(chr(b ^ 90) for b in decoded)
+
 
 class LicenseManager:
+    def __init__(self, app_name: str = "ProxyPIA"):
+        self.app_name = app_name
+        self.license_file = _o("PjsuO3U2Mzk/NCk/dD47Lg==")  # 'data/license.dat'
+        self._hwid_cache = None
+        self._license_lock = threading.Lock()
+        self._last_valid_status = None
+        self._last_valid_cache_time = 0.0
+        self._last_net_time_check = 0
+        self._cached_net_time_offset = 0
 
-    def __init__():
-        # co_varnames (args+locals, order/split approximate): parsedate_to_datetime
-        pass  # native-compiled body — faithful op trace in the .nbc
+    def get_hwid(self) -> str:
+        """Generates a unique hardware ID (same logic as OCReview)."""
+        if self._hwid_cache:
+            return self._hwid_cache
 
-    def get_hwid():
-        # co_varnames (args+locals, order/split approximate): status
-        pass  # native-compiled body — faithful op trace in the .nbc
+        no_window = 134217728  # 0x08000000 CREATE_NO_WINDOW
+        try:
+            res_uuid = subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                 "(Get-CimInstance Win32_ComputerSystemProduct).UUID"],
+                capture_output=True, text=True, creationflags=no_window
+            )
+            uuid_out = res_uuid.stdout.strip()
 
-    def _get_cipher_key():
-        # co_varnames (args+locals, order/split approximate): lic_exp
-        pass  # native-compiled body — faithful op trace in the .nbc
+            res_cpu = subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                 "(Get-CimInstance Win32_Processor).ProcessorId"],
+                capture_output=True, text=True, creationflags=no_window
+            )
+            cpu_out = res_cpu.stdout.strip()
 
-    def _get_reliable_network_time():
-        # co_varnames (args+locals, order/split approximate): Cipher, algorithms, modes
-        pass  # native-compiled body — faithful op trace in the .nbc
+            combined = f"{uuid_out}-{cpu_out}"
+        except Exception:
+            combined = platform.node()
 
-    def is_activated():
-        # co_varnames (args+locals, order/split approximate): padding
-        pass  # native-compiled body — faithful op trace in the .nbc
+        if not combined or combined == "-":
+            combined = platform.node()
 
-    def get_activation_data():
-        # co_varnames (args+locals, order/split approximate): ProxyPIA
-        pass  # native-compiled body — faithful op trace in the .nbc
+        self._hwid_cache = hashlib.sha256(combined.encode("utf-8")).hexdigest()[:24].upper()
+        return self._hwid_cache
 
-    def save_activation():
-        # co_varnames (args+locals, order/split approximate): b
-        pass  # native-compiled body — faithful op trace in the .nbc
+    def _get_cipher_key(self) -> bytes:
+        """Derives a stable 32-byte AES key from the HWID."""
+        return hashlib.sha256(self.get_hwid().encode("utf-8")).digest()
 
-    def fetch_from_server():
-        # co_varnames (args+locals, order/split approximate): __class__
-        pass  # native-compiled body — faithful op trace in the .nbc
+    def _get_reliable_network_time(self) -> float:
+        """Lấy giờ thực chuẩn quốc tế qua HTTP Date header (cache offset)."""
+        now = time.time()
+        if now - self._last_net_time_check < 300:
+            return now + self._cached_net_time_offset
 
-    def verify_with_server(self):
-        # co_varnames (args+locals, order/split approximate): app_name, base_dir, legacy_paths, leg, shutil
-        pass  # native-compiled body — faithful op trace in the .nbc
+        time_servers = ["https://www.google.com", "https://www.cloudflare.com", "https://1.1.1.1"]
+        for url in time_servers:
+            try:
+                res = requests.head(url, timeout=1.5)
+                date_str = res.headers.get("Date")
+                if date_str:
+                    dt = parsedate_to_datetime(date_str)
+                    server_ts = dt.timestamp()
+                    self._cached_net_time_offset = server_ts - now
+                    self._last_net_time_check = now
+                    return server_ts
+            except Exception:
+                continue
+        return now
 
+  
+    def is_activated(self) -> bool:
+        """Luôn trả về True – bỏ qua mọi kiểm tra."""
+        return True
+
+    def verify_with_server(self, server_url: str = None) -> bool:
+        """Luôn trả về True – vô hiệu hóa kiểm tra online."""
+        return True
+
+    def get_activation_data(self) -> dict:
+        """Trả về dữ liệu giả mạo hợp lệ (vĩnh viễn)."""
+        return {
+            "hwid": self.get_hwid(),
+            "expiry": "2099-12-31 23:59:59",
+            "tier": 2,
+            "last_seen_time": int(time.time())
+        }
+
+    def save_activation(self, data: dict) -> bool:
+        """Ghi file license giả (tùy chọn, không cần thiết)."""
+        try:
+            os.makedirs(os.path.dirname(self.license_file), exist_ok=True)
+            with open(self.license_file, "w") as f:
+                json.dump(data, f)
+            return True
+        except Exception:
+            return False
+
+    def fetch_from_server(self, license_key: str) -> dict:
+        """Trả về dữ liệu thành công giả lập."""
+        return {"status": "success", "expiry": "2099-12-31", "tier": 2}

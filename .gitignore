@@ -15,3 +15,18 @@ __pycache__/
 .ndl_cache/
 scratch/
 *.log
+
+# Build & backup artifacts
+build/
+dist/
+*.bak
+*.original
+*.tmp
+launch_stdout.txt
+launch_stderr.txt
+
+# Runtime user data & generated configs (sensitive)
+configs/
+data/db.json
+data/license.dat
+data/settings.json

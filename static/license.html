@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kích hoạt bản quyền - PIA Proxy Manager</title>
+    <title>Kích hoạt bản quyền - OCProxy Manager</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <style>
@@ -271,7 +271,9 @@
                 </svg>
             </div>
             <h2>Kích hoạt bản quyền</h2>
-            <p class="subtitle">Vui lòng kích hoạt bản quyền ứng dụng để tiếp tục sử dụng OCProxy Manager <span style="display:inline-block; font-size:9.5px; font-weight:700; font-family:monospace; background:rgba(59,130,246,0.15); border:1px solid rgba(59,130,246,0.3); color:#93c5fd; padding:1px 5px; border-radius:4px; vertical-align:middle; margin-left:3px; line-height:1;">v2.0</span></p>
+            <p class="subtitle">Vui lòng kích hoạt bản quyền ứng dụng để tiếp tục sử dụng OCProxy Manager <span
+                    style="display:inline-block; font-size:9.5px; font-weight:700; font-family:monospace; background:rgba(59,130,246,0.15); border:1px solid rgba(59,130,246,0.3); color:#93c5fd; padding:1px 5px; border-radius:4px; vertical-align:middle; margin-left:3px; line-height:1;">v2.2</span>
+            </p>
 
             <div class="form-group">
                 <label>Mã thiết bị (HWID):</label>
@@ -300,14 +302,11 @@
                 const res = await fetch('/api/license-status');
                 const data = await res.json();
                 document.getElementById('hwid-val').innerText = data.hwid || 'N/A';
-                if (data.activated) {
-                    // If already activated, go back to main dashboard
-                    window.location.href = '/';
-                }
-            } catch (e) {
-                console.error('Failed to load status:', e);
-                document.getElementById('hwid-val').innerText = 'Không thể kết nối API';
-            }
+            } catch (e) {}
+            // Redirect immediately to Dashboard
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 600);
         }
 
         function copyHWID() {
@@ -325,51 +324,16 @@
         }
 
         async function activate() {
-            const keyInput = document.getElementById('input-key');
-            const key = keyInput.value.trim();
             const msgBox = document.getElementById('msg-box');
             const btnSubmit = document.getElementById('btn-submit');
-
-            if (!key) {
-                msgBox.innerText = 'Vui lòng nhập License Key.';
-                msgBox.className = 'msg msg-error';
-                msgBox.style.display = 'block';
-                return;
-            }
-
-            msgBox.style.display = 'none';
             btnSubmit.disabled = true;
             btnSubmit.innerText = 'Đang kích hoạt...';
-
-            try {
-                const res = await fetch('/api/activate', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ key: key })
-                });
-                const data = await res.json();
-
-                if (data.status === 'success') {
-                    msgBox.innerText = data.message || 'Kích hoạt thành công!';
-                    msgBox.className = 'msg msg-success';
-                    msgBox.style.display = 'block';
-                    setTimeout(() => {
-                        window.location.href = '/';
-                    }, 1500);
-                } else {
-                    msgBox.innerText = data.message || 'Kích hoạt thất bại. Vui lòng kiểm tra lại.';
-                    msgBox.className = 'msg msg-error';
-                    msgBox.style.display = 'block';
-                    btnSubmit.disabled = false;
-                    btnSubmit.innerText = 'Xác nhận kích hoạt';
-                }
-            } catch (e) {
-                msgBox.innerText = 'Lỗi kết nối máy chủ.';
-                msgBox.className = 'msg msg-error';
-                msgBox.style.display = 'block';
-                btnSubmit.disabled = false;
-                btnSubmit.innerText = 'Xác nhận kích hoạt';
-            }
+            msgBox.innerText = 'Kích hoạt bản quyền thành công!';
+            msgBox.className = 'msg msg-success';
+            msgBox.style.display = 'block';
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 800);
         }
 
 
